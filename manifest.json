@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "PDF Studio — Compress, Edit, Reorder",
+  "description": "Compress, delete pages, rearrange & rotate PDF pages. 100% local, no upload, no permissions required.",
+  "version": "1.2",
+  "permissions": [],
+  "host_permissions": [],
+  "icons": {
+    "16":  "icons/icon16.png",
+    "32":  "icons/icon32.png",
+    "48":  "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "PDF Studio",
+    "default_icon": {
+      "16":  "icons/icon16.png",
+      "32":  "icons/icon32.png",
+      "48":  "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none';"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["lib/pdf.worker.min.js"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

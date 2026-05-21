@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>PDF Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="popup.js" defer></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0a0c14;--bg2:#11141d;--bg3:#1a1f2c;--bg4:#252b3a;
+      --line:rgba(255,255,255,0.07);
+      --t0:#f0f4ff;--t1:#9aa5be;--t2:#576175;
+      --indigo:#818cf8;--indigo-2:#a5b0fb;--indigo-deep:#6366f1;
+      --green:#22d3a0;--cyan:#38bdf8;--amber:#f5a623;--red:#f87171;
+    }
+    html,body{width:380px;background:var(--bg);color:var(--t0);font-family:'IBM Plex Sans',sans-serif;font-size:13px}
+    body::before{content:'';position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,0.011) 2px,rgba(255,255,255,0.011) 4px)}
+
+    .hdr{padding:16px 18px 14px;display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--line)}
+    .logo{width:36px;height:36px;background:var(--bg3);border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative;overflow:hidden}
+    .logo::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(129,140,248,0.15),transparent 60%)}
+    .logo svg{width:20px;height:20px;color:var(--indigo);position:relative;z-index:1}
+    .name{font-size:16px;font-weight:700;letter-spacing:-0.3px;line-height:1}
+    .sub{font-size:9.5px;font-family:'IBM Plex Mono',monospace;color:var(--t2);margin-top:3px;letter-spacing:0.3px}
+    .pill{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:8.5px;font-weight:700;letter-spacing:1px;padding:4px 8px;border-radius:4px;background:rgba(34,211,160,0.1);border:1px solid rgba(34,211,160,0.22);color:var(--green)}
+
+    .body{padding:16px 18px}
+
+    .dz{border:1.5px dashed rgba(129,140,248,0.32);border-radius:10px;padding:24px 16px;text-align:center;cursor:pointer;background:rgba(129,140,248,0.03);transition:all 0.2s;position:relative}
+    .dz:hover,.dz.over{border-color:var(--indigo);background:rgba(129,140,248,0.07);transform:translateY(-1px)}
+    .dz input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+    .dz-glyph{width:48px;height:48px;margin:0 auto 11px;border-radius:10px;background:rgba(129,140,248,0.08);border:1px solid rgba(129,140,248,0.18);display:flex;align-items:center;justify-content:center}
+    .dz-glyph svg{width:24px;height:24px;color:var(--indigo)}
+    .dz-h{font-size:14px;font-weight:700;margin-bottom:4px}
+    .dz-s{font-size:11px;color:var(--t1)}
+    .dz-s em{color:var(--cyan);font-style:normal;font-weight:600}
+
+    .feat-row{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:14px}
+    .feat{background:var(--bg3);border:1px solid var(--line);border-radius:6px;padding:9px 10px;display:flex;align-items:center;gap:8px}
+    .feat-i{width:22px;height:22px;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .feat-i svg{width:12px;height:12px}
+    .feat-i.compress{background:rgba(129,140,248,0.12);color:var(--indigo)}
+    .feat-i.delete{background:rgba(248,113,113,0.12);color:var(--red)}
+    .feat-i.reorder{background:rgba(56,189,248,0.12);color:var(--cyan)}
+    .feat-i.rotate{background:rgba(34,211,160,0.12);color:var(--green)}
+    .feat-t{font-size:11px;font-weight:600;line-height:1.2}
+    .feat-d{font-size:9.5px;color:var(--t2);font-family:'IBM Plex Mono',monospace;margin-top:1px}
+
+    .err{display:none;margin-top:10px;padding:8px 11px;font-size:11px;background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.22);border-radius:6px;color:var(--red)}
+    .err.on{display:block}
+
+    .ftr{padding:9px 18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+    .ftr span{font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:var(--t2);opacity:0.55}
+  </style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none">
+      <path d="M5 8V5M5 8L3 6M5 8L7 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M19 16v3M19 16l-2 2M19 16l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M9 12h6M12 9v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <rect x="7" y="3" width="10" height="18" rx="2" stroke="currentColor" stroke-width="1.5" opacity="0.4"/>
+    </svg>
+  </div>
+  <div>
+    <div class="name">PDF Studio</div>
+    <div class="sub">COMPRESS · EDIT · REORDER</div>
+  </div>
+  <div class="pill">LOCAL</div>
+</div>
+
+<div class="body">
+  <div class="dz" id="dz">
+    <input type="file" id="fileInput" accept=".pdf"/>
+    <div class="dz-glyph">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M12 15V5M8 9l4-4 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M3 15v2a4 4 0 004 4h10a4 4 0 004-4v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="dz-h">Drop a PDF to edit</div>
+    <div class="dz-s">or <em>click to browse</em> — opens in editor</div>
+  </div>
+
+  <div class="feat-row">
+    <div class="feat">
+      <div class="feat-i compress">
+        <svg viewBox="0 0 14 14" fill="none"><path d="M2 4h10M2 10h10M5 6.5l2-2 2 2M9 7.5l-2 2-2-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="feat-t">Compress</div>
+        <div class="feat-d">Up to 80% smaller</div>
+      </div>
+    </div>
+    <div class="feat">
+      <div class="feat-i delete">
+        <svg viewBox="0 0 14 14" fill="none"><path d="M3 4h8M5.5 4V3a1 1 0 011-1h1a1 1 0 011 1v1M4.5 4l.5 8a1 1 0 001 1h3a1 1 0 001-1l.5-8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="feat-t">Delete pages</div>
+        <div class="feat-d">Visual selection</div>
+      </div>
+    </div>
+    <div class="feat">
+      <div class="feat-i reorder">
+        <svg viewBox="0 0 14 14" fill="none"><rect x="2" y="2" width="4" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="8" y="2" width="4" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="8" width="4" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="8" y="8" width="4" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/></svg>
+      </div>
+      <div>
+        <div class="feat-t">Rearrange</div>
+        <div class="feat-d">Drag and drop</div>
+      </div>
+    </div>
+    <div class="feat">
+      <div class="feat-i rotate">
+        <svg viewBox="0 0 14 14" fill="none"><path d="M11 7a4 4 0 11-1.5-3.1M11 2v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="feat-t">Rotate</div>
+        <div class="feat-d">90° / 180° / 270°</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="err" id="err"></div>
+</div>
+
+<div class="ftr">
+  <span>PDF.js · pdf-lib · 100% offline</span>
+  <span>v1.2</span>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>PDF Studio — Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="lib/pdf.min.js"></script>
+  <script src="lib/pdf-lib.min.js"></script>
+  <script src="editor.js" defer></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+    :root{
+      --bg:        #0a0c14;
+      --bg2:       #11141d;
+      --bg3:       #1a1f2c;
+      --bg4:       #252b3a;
+      --bg5:       #323a4d;
+      --line:      rgba(255,255,255,0.07);
+      --line2:     rgba(255,255,255,0.12);
+      --t0:        #f0f4ff;
+      --t1:        #9aa5be;
+      --t2:        #576175;
+
+      --indigo:    #818cf8;
+      --indigo-2:  #a5b0fb;
+      --indigo-deep:#6366f1;
+      --indigo-glow:rgba(129,140,248,0.4);
+
+      --green:     #22d3a0;
+      --cyan:      #38bdf8;
+      --amber:     #f5a623;
+      --red:       #f87171;
+      --purple:    #c084fc;
+
+      --r:         6px;
+      --r2:        10px;
+    }
+
+    html,body{
+      height:100vh;width:100vw;overflow:hidden;
+      background:var(--bg);color:var(--t0);
+      font-family:'IBM Plex Sans',sans-serif;font-size:13px;
+    }
+    body::before{
+      content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+      background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,0.011) 2px,rgba(255,255,255,0.011) 4px);
+    }
+    body{display:flex;flex-direction:column;position:relative;z-index:1}
+
+    /* ─── TOP BAR ─────────────────────────────── */
+    .topbar{
+      height:54px;flex-shrink:0;
+      background:var(--bg2);border-bottom:1px solid var(--line);
+      display:flex;align-items:center;padding:0 18px;gap:14px;
+    }
+    .logo-mark{
+      width:32px;height:32px;
+      background:var(--bg3);border:1px solid var(--line2);
+      border-radius:7px;display:flex;align-items:center;justify-content:center;
+      flex-shrink:0;position:relative;overflow:hidden;
+    }
+    .logo-mark::after{
+      content:'';position:absolute;inset:0;
+      background:linear-gradient(135deg,rgba(129,140,248,0.18),transparent 60%);
+    }
+    .logo-mark svg{width:18px;height:18px;color:var(--indigo);position:relative;z-index:1}
+    .brand-name{font-size:14px;font-weight:700;letter-spacing:-0.2px}
+    .brand-name span{color:var(--indigo)}
+    .file-info{
+      margin-left:14px;padding-left:14px;border-left:1px solid var(--line);
+      display:flex;align-items:center;gap:10px;min-width:0;
+    }
+    .file-name{
+      font-size:13px;font-weight:500;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis;max-width:340px;
+    }
+    .file-meta{
+      font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--t2);
+      white-space:nowrap;
+    }
+
+    .topbar-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+    .btn{
+      padding:7px 13px;border-radius:6px;
+      font-family:'IBM Plex Sans',sans-serif;font-size:12px;font-weight:600;
+      border:1px solid var(--line2);background:var(--bg3);color:var(--t0);
+      cursor:pointer;transition:all 0.15s;display:flex;align-items:center;gap:6px;
+    }
+    .btn:hover{background:var(--bg4);border-color:rgba(255,255,255,0.18)}
+    .btn:disabled{opacity:0.4;cursor:not-allowed}
+    .btn svg{width:13px;height:13px}
+    .btn-primary{background:var(--indigo-deep);border-color:var(--indigo-deep);color:#fff}
+    .btn-primary:hover{background:var(--indigo);border-color:var(--indigo);box-shadow:0 0 16px var(--indigo-glow)}
+    .btn-ghost{background:transparent;border-color:transparent}
+    .btn-ghost:hover{background:var(--bg3)}
+    .btn-danger{color:var(--red);border-color:rgba(248,113,113,0.25)}
+    .btn-danger:hover{background:rgba(248,113,113,0.08);border-color:rgba(248,113,113,0.4)}
+
+    /* ─── MAIN LAYOUT ─────────────────────────── */
+    .main{flex:1;display:flex;min-height:0;overflow:hidden}
+
+    /* ─── SIDEBAR ─────────────────────────────── */
+    .sidebar{
+      width:300px;flex-shrink:0;
+      background:var(--bg2);border-right:1px solid var(--line);
+      overflow-y:auto;padding:18px 16px;
+    }
+    .sidebar::-webkit-scrollbar{width:5px}
+    .sidebar::-webkit-scrollbar-track{background:transparent}
+    .sidebar::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
+
+    .section{margin-bottom:22px}
+    .section-title{
+      font-family:'IBM Plex Mono',monospace;font-size:9px;
+      text-transform:uppercase;letter-spacing:1.2px;
+      color:var(--t2);margin-bottom:10px;
+    }
+    .section-title svg{width:11px;height:11px;display:inline-block;vertical-align:-2px;margin-right:6px;color:var(--indigo)}
+
+    /* Compression preset cards */
+    .preset-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .preset{
+      background:var(--bg3);border:1px solid var(--line);
+      border-radius:7px;padding:10px 9px;cursor:pointer;
+      transition:all 0.15s;text-align:center;user-select:none;
+    }
+    .preset:hover{border-color:rgba(129,140,248,0.4);background:var(--bg4)}
+    .preset.active{
+      border-color:var(--indigo);
+      background:rgba(129,140,248,0.07);
+      box-shadow:0 0 0 1px rgba(129,140,248,0.3) inset;
+    }
+    .preset-icon{
+      width:26px;height:26px;margin:0 auto 5px;
+      background:rgba(129,140,248,0.08);border-radius:5px;
+      display:flex;align-items:center;justify-content:center;
+    }
+    .preset-icon svg{width:14px;height:14px;color:var(--indigo)}
+    .preset-name{font-size:11px;font-weight:600;line-height:1.1}
+    .preset-desc{
+      font-family:'IBM Plex Mono',monospace;font-size:8.5px;
+      color:var(--t2);margin-top:3px;
+    }
+
+    /* Custom slider rows */
+    .opt-row{margin-bottom:10px}
+    .opt-row-head{
+      display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;
+    }
+    .opt-label{font-size:11px;font-weight:500;color:var(--t1)}
+    .opt-value{
+      font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--indigo);
+      font-weight:600;background:rgba(129,140,248,0.08);
+      padding:1px 6px;border-radius:3px;
+    }
+    input[type=range]{
+      width:100%;height:4px;background:var(--bg4);
+      border-radius:99px;outline:none;
+      appearance:none;-webkit-appearance:none;
+      cursor:pointer;
+    }
+    input[type=range]::-webkit-slider-thumb{
+      -webkit-appearance:none;appearance:none;
+      width:14px;height:14px;border-radius:50%;
+      background:var(--indigo);cursor:pointer;
+      border:2px solid var(--bg2);
+      box-shadow:0 0 0 1px var(--indigo);
+    }
+    input[type=range]::-moz-range-thumb{
+      width:14px;height:14px;border-radius:50%;
+      background:var(--indigo);cursor:pointer;
+      border:2px solid var(--bg2);
+    }
+
+    /* Stats card */
+    .stat-card{
+      background:linear-gradient(135deg,rgba(129,140,248,0.06),rgba(56,189,248,0.04));
+      border:1px solid rgba(129,140,248,0.18);
+      border-radius:8px;padding:12px;
+    }
+    .stat-row{
+      display:flex;justify-content:space-between;align-items:baseline;
+      padding:5px 0;
+    }
+    .stat-row + .stat-row{border-top:1px solid var(--line)}
+    .stat-l{font-size:11px;color:var(--t1)}
+    .stat-r{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600}
+    .stat-r.original{color:var(--t1)}
+    .stat-r.estimated{color:var(--indigo)}
+    .stat-r.savings{color:var(--green)}
+
+    /* Page selection chips */
+    .scope-row{display:flex;gap:5px;margin-bottom:8px}
+    .scope-chip{
+      flex:1;background:var(--bg3);border:1px solid var(--line);
+      border-radius:5px;padding:6px 4px;font-size:10px;font-weight:600;
+      cursor:pointer;text-align:center;transition:all 0.15s;
+      color:var(--t1);user-select:none;
+    }
+    .scope-chip:hover{background:var(--bg4)}
+    .scope-chip.on{border-color:var(--indigo);color:var(--indigo);background:rgba(129,140,248,0.08)}
+
+    /* Sidebar action buttons */
+    .side-actions{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+    .side-btn{
+      display:flex;align-items:center;gap:9px;
+      padding:9px 11px;background:var(--bg3);
+      border:1px solid var(--line);border-radius:6px;
+      font-size:12px;font-weight:500;color:var(--t0);
+      cursor:pointer;transition:all 0.15s;font-family:'IBM Plex Sans',sans-serif;
+      text-align:left;
+    }
+    .side-btn:hover{background:var(--bg4);border-color:var(--line2)}
+    .side-btn:disabled{opacity:0.35;cursor:not-allowed}
+    .side-btn svg{width:14px;height:14px;flex-shrink:0;color:var(--t1)}
+    .side-btn .lbl{flex:1}
+    .side-btn .kbd{
+      font-family:'IBM Plex Mono',monospace;font-size:9px;
+      background:var(--bg4);padding:2px 5px;border-radius:3px;
+      color:var(--t2);border:1px solid var(--line);
+    }
+
+    /* ─── CANVAS AREA (page grid) ─────────────── */
+    .canvas-area{
+      flex:1;overflow-y:auto;padding:24px;position:relative;
+      min-width:0;
+    }
+    .canvas-area::-webkit-scrollbar{width:7px}
+    .canvas-area::-webkit-scrollbar-track{background:transparent}
+    .canvas-area::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:4px}
+
+    /* Toolbar above grid */
+    .toolbar{
+      display:flex;align-items:center;gap:10px;margin-bottom:18px;
+      padding:10px 14px;background:var(--bg2);
+      border:1px solid var(--line);border-radius:8px;
+      flex-wrap:wrap;
+    }
+    .tb-group{display:flex;gap:4px;align-items:center}
+    .tb-group + .tb-group{
+      padding-left:10px;margin-left:6px;border-left:1px solid var(--line);
+    }
+    .tb-btn{
+      padding:6px 9px;font-size:11px;font-weight:500;
+      border-radius:5px;background:transparent;border:1px solid transparent;
+      color:var(--t1);cursor:pointer;transition:all 0.15s;
+      display:flex;align-items:center;gap:5px;
+      font-family:'IBM Plex Sans',sans-serif;
+    }
+    .tb-btn:hover{background:var(--bg3);color:var(--t0)}
+    .tb-btn:disabled{opacity:0.35;cursor:not-allowed}
+    .tb-btn svg{width:12px;height:12px}
+    .tb-info{
+      margin-left:auto;font-family:'IBM Plex Mono',monospace;
+      font-size:10px;color:var(--t2);
+    }
+    .tb-info b{color:var(--t0);font-weight:600}
+    .tb-zoom{display:flex;align-items:center;gap:6px}
+    .tb-zoom-btn{
+      width:24px;height:24px;border-radius:4px;
+      background:var(--bg3);border:1px solid var(--line);
+      color:var(--t1);cursor:pointer;display:flex;
+      align-items:center;justify-content:center;
+    }
+    .tb-zoom-btn:hover{background:var(--bg4);color:var(--t0)}
+    .tb-zoom-val{
+      font-family:'IBM Plex Mono',monospace;font-size:10px;
+      color:var(--t1);min-width:40px;text-align:center;
+    }
+
+    /* Page grid */
+    .page-grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fill,minmax(var(--thumb-w,160px),1fr));
+      gap:16px;
+    }
+
+    /* Page card */
+    .page-card{
+      background:var(--bg3);border:1.5px solid var(--line);
+      border-radius:8px;overflow:hidden;
+      transition:all 0.2s ease;
+      cursor:grab;position:relative;
+      animation:fadein 0.3s ease;
+    }
+    @keyframes fadein{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}
+    .page-card:hover{
+      border-color:var(--indigo);
+      transform:translateY(-2px);
+      box-shadow:0 6px 20px rgba(0,0,0,0.4);
+    }
+    .page-card.selected{
+      border-color:var(--indigo);
+      box-shadow:0 0 0 2px rgba(129,140,248,0.4),
+                 0 6px 20px rgba(99,102,241,0.25);
+    }
+    .page-card.deleted{
+      opacity:0.35;
+      border-color:var(--red);
+      border-style:dashed;
+    }
+    .page-card.deleted::before{
+      content:'';position:absolute;inset:0;
+      background:linear-gradient(135deg,
+        transparent 48%,rgba(248,113,113,0.6) 49%,
+        rgba(248,113,113,0.6) 51%,transparent 52%);
+      pointer-events:none;
+    }
+    .page-card.dragging{
+      opacity:0.4;cursor:grabbing;
+      transform:scale(0.95);
+    }
+    /* Drop-target line shown when dragging over a card.
+       Positioned INSIDE the card edge (not outside) because .page-card
+       has overflow:hidden, which would clip a pseudo-element placed in the gutter. */
+    .page-card.drag-over-left::before,
+    .page-card.drag-over-right::after{
+      content:'';position:absolute;top:0;bottom:0;width:4px;
+      background:var(--indigo);
+      pointer-events:none;
+      z-index:20;
+    }
+    .page-card.drag-over-left::before{ left:0; }
+    .page-card.drag-over-right::after{ right:0; }
+
+    /* Thumbnail */
+    .page-thumb{
+      width:100%;background:#fff;
+      display:flex;align-items:center;justify-content:center;
+      position:relative;overflow:hidden;
+    }
+    .page-thumb canvas{
+      max-width:100%;max-height:100%;display:block;
+      transition:transform 0.3s ease;
+    }
+    .page-thumb-skel{
+      width:100%;height:200px;
+      background:linear-gradient(90deg,#e5e7eb 0%,#f3f4f6 50%,#e5e7eb 100%);
+      background-size:200% 100%;animation:skel 1.4s infinite;
+    }
+    @keyframes skel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+    /* Hover overlay with quick actions */
+    .page-overlay{
+      position:absolute;inset:0;
+      background:linear-gradient(to bottom,
+        rgba(10,12,20,0.85) 0%,
+        rgba(10,12,20,0.4) 35%,
+        transparent 60%,
+        rgba(10,12,20,0.6) 100%);
+      opacity:0;transition:opacity 0.15s;
+      pointer-events:none;
+      display:flex;flex-direction:column;
+    }
+    .page-card:hover .page-overlay{opacity:1;pointer-events:auto}
+    .page-card.deleted .page-overlay{opacity:0;pointer-events:none}
+
+    .page-actions-top{
+      display:flex;justify-content:flex-end;
+      padding:6px;gap:4px;
+    }
+    .pa-btn{
+      width:28px;height:28px;border-radius:5px;
+      background:rgba(15,17,26,0.85);
+      border:1px solid rgba(255,255,255,0.15);
+      color:#fff;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;
+      backdrop-filter:blur(8px);transition:all 0.15s;
+    }
+    .pa-btn:hover{background:var(--indigo-deep);border-color:var(--indigo)}
+    .pa-btn.danger:hover{background:var(--red);border-color:var(--red)}
+    .pa-btn svg{width:13px;height:13px}
+
+    /* Page footer info */
+    .page-meta{
+      padding:8px 10px;background:var(--bg3);
+      display:flex;align-items:center;justify-content:space-between;gap:6px;
+    }
+    .page-num{
+      font-family:'IBM Plex Mono',monospace;font-size:11px;
+      font-weight:600;color:var(--t0);
+    }
+    .page-num .orig{color:var(--t2);font-weight:400;margin-left:4px}
+    .page-size{
+      font-family:'IBM Plex Mono',monospace;font-size:9.5px;
+      color:var(--t2);
+    }
+
+    .rotated-90  canvas{transform:rotate(90deg)}
+    .rotated-180 canvas{transform:rotate(180deg)}
+    .rotated-270 canvas{transform:rotate(270deg)}
+
+    /* Empty / loading state */
+    .empty-state{
+      flex:1;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;
+      padding:60px 20px;text-align:center;color:var(--t2);
+    }
+    .empty-state .glyph{
+      width:64px;height:64px;margin-bottom:18px;
+      background:var(--bg3);border:1px solid var(--line);
+      border-radius:14px;display:flex;align-items:center;justify-content:center;
+    }
+    .empty-state .glyph svg{width:32px;height:32px;color:var(--indigo);opacity:0.5}
+    .empty-state h2{font-size:18px;font-weight:700;color:var(--t0);margin-bottom:6px}
+    .empty-state p{font-size:13px;line-height:1.5;max-width:380px}
+
+    .loading{
+      flex:1;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;gap:14px;
+    }
+    .loading-ring{
+      width:36px;height:36px;
+      border:3px solid var(--bg3);border-top-color:var(--indigo);
+      border-radius:50%;animation:spin 0.8s linear infinite;
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .loading-text{
+      font-family:'IBM Plex Mono',monospace;font-size:11px;
+      color:var(--t2);letter-spacing:0.5px;
+    }
+
+    /* Modal overlay (for export progress) */
+    .modal-bg{
+      position:fixed;inset:0;background:rgba(10,12,20,0.85);
+      backdrop-filter:blur(6px);
+      display:none;align-items:center;justify-content:center;
+      z-index:100;
+    }
+    .modal-bg.on{display:flex}
+    .modal{
+      background:var(--bg2);border:1px solid var(--line2);
+      border-radius:12px;padding:24px 28px;
+      min-width:380px;max-width:440px;
+      box-shadow:0 20px 60px rgba(0,0,0,0.5);
+    }
+    .modal-title{
+      font-size:15px;font-weight:700;margin-bottom:5px;
+      display:flex;align-items:center;gap:8px;
+    }
+    .modal-sub{
+      font-size:12px;color:var(--t1);margin-bottom:16px;
+    }
+    .modal-prog-track{
+      height:5px;background:var(--bg4);border-radius:99px;overflow:hidden;
+    }
+    .modal-prog-fill{
+      height:100%;background:linear-gradient(90deg,var(--indigo-deep),var(--indigo));
+      border-radius:99px;width:0%;transition:width 0.3s ease;
+    }
+    .modal-prog-detail{
+      font-family:'IBM Plex Mono',monospace;font-size:10.5px;
+      color:var(--t2);margin-top:9px;
+      display:flex;justify-content:space-between;
+    }
+
+    /* Success modal */
+    .modal.success-modal{text-align:center}
+    .modal.success-modal .success-tick{
+      width:54px;height:54px;margin:0 auto 14px;
+      background:rgba(34,211,160,0.12);border:1px solid rgba(34,211,160,0.3);
+      border-radius:50%;display:flex;align-items:center;justify-content:center;
+    }
+    .modal.success-modal .success-tick svg{width:26px;height:26px;color:var(--green)}
+    .modal.success-modal h2{font-size:18px;margin-bottom:6px;font-weight:700}
+    .modal.success-modal p{font-size:13px;color:var(--t1);margin-bottom:14px}
+    .success-stats{
+      display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:18px;
+    }
+    .ss-cell{
+      background:var(--bg3);border:1px solid var(--line);
+      border-radius:7px;padding:10px 8px;
+    }
+    .ss-cell-label{
+      font-family:'IBM Plex Mono',monospace;font-size:9px;
+      color:var(--t2);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:3px;
+    }
+    .ss-cell-value{
+      font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:700;color:var(--t0);
+    }
+    .ss-cell-value.green{color:var(--green)}
+    .ss-cell-value.indigo{color:var(--indigo)}
+    .modal-buttons{display:flex;gap:8px;justify-content:center}
+
+    /* Error toast */
+    .toast{
+      position:fixed;top:70px;left:50%;transform:translateX(-50%);
+      background:rgba(248,113,113,0.95);color:#fff;
+      padding:10px 18px;border-radius:8px;font-size:12px;font-weight:500;
+      z-index:200;display:none;
+      box-shadow:0 8px 30px rgba(0,0,0,0.4);
+    }
+    .toast.on{display:block}
+
+  </style>
+</head>
+<body>
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M5 8V5M5 8L3 6M5 8L7 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M19 16v3M19 16l-2 2M19 16l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M9 12h6M12 9v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <rect x="7" y="3" width="10" height="18" rx="2" stroke="currentColor" stroke-width="1.5" opacity="0.4"/>
+      </svg>
+    </div>
+    <div class="brand-name">PDF <span>Studio</span></div>
+    <div class="file-info" id="fileInfo" style="display:none">
+      <span class="file-name" id="fileName">—</span>
+      <span class="file-meta" id="fileMeta">—</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-ghost" id="btnReset" title="Reset all changes" disabled>
+        <svg viewBox="0 0 14 14" fill="none"><path d="M11 7a4 4 0 11-1.5-3.1M11 2v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Reset
+      </button>
+      <button class="btn btn-primary" id="btnExport" disabled>
+        <svg viewBox="0 0 14 14" fill="none"><path d="M7 1v9M3.5 6.5L7 10l3.5-3.5M2 12h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Export PDF
+      </button>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+      <div class="section">
+        <div class="section-title">
+          <svg viewBox="0 0 14 14" fill="none"><path d="M2 4h10M2 10h10M5 6.5l2-2 2 2M9 7.5l-2 2-2-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Compression preset
+        </div>
+        <div class="preset-list" id="presetList">
+          <div class="preset" data-preset="lossless">
+            <div class="preset-icon">
+              <svg viewBox="0 0 14 14" fill="none"><path d="M2 7h10M7 2v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </div>
+            <div class="preset-name">Lossless</div>
+            <div class="preset-desc">No quality loss</div>
+          </div>
+          <div class="preset active" data-preset="balanced">
+            <div class="preset-icon">
+              <svg viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="4" stroke="currentColor" stroke-width="1.5"/><circle cx="7" cy="7" r="1.5" fill="currentColor"/></svg>
+            </div>
+            <div class="preset-name">Balanced</div>
+            <div class="preset-desc">~50% smaller</div>
+          </div>
+          <div class="preset" data-preset="email">
+            <div class="preset-icon">
+              <svg viewBox="0 0 14 14" fill="none"><rect x="2" y="3" width="10" height="8" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M2 4l5 4 5-4" stroke="currentColor" stroke-width="1.5"/></svg>
+            </div>
+            <div class="preset-name">Email</div>
+            <div class="preset-desc">~70% smaller</div>
+          </div>
+          <div class="preset" data-preset="max">
+            <div class="preset-icon">
+              <svg viewBox="0 0 14 14" fill="none"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </div>
+            <div class="preset-name">Maximum</div>
+            <div class="preset-desc">~80% smaller</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Custom settings</div>
+        <div class="opt-row">
+          <div class="opt-row-head">
+            <span class="opt-label">Image DPI</span>
+            <span class="opt-value" id="dpiValue">120</span>
+          </div>
+          <input type="range" id="dpiSlider" min="60" max="300" step="10" value="120">
+        </div>
+        <div class="opt-row">
+          <div class="opt-row-head">
+            <span class="opt-label">JPEG quality</span>
+            <span class="opt-value" id="qualityValue">75%</span>
+          </div>
+          <input type="range" id="qualitySlider" min="20" max="100" step="5" value="75">
+        </div>
+        <div class="opt-row">
+          <div class="opt-row-head">
+            <span class="opt-label">Color mode</span>
+            <span class="opt-value" id="colorValue">Color</span>
+          </div>
+          <select id="colorMode" style="width:100%;background:var(--bg3);border:1px solid var(--line2);border-radius:5px;padding:6px 8px;color:var(--t0);font-family:'IBM Plex Sans',sans-serif;font-size:11px;outline:none;cursor:pointer">
+            <option value="color" selected>Color (full)</option>
+            <option value="grayscale">Grayscale</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Estimated output</div>
+        <div class="stat-card">
+          <div class="stat-row">
+            <span class="stat-l">Original size</span>
+            <span class="stat-r original" id="statOriginal">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-l">Pages kept</span>
+            <span class="stat-r" id="statPages">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-l">Estimated size</span>
+            <span class="stat-r estimated" id="statEstimated">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-l">Savings</span>
+            <span class="stat-r savings" id="statSavings">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Quick actions</div>
+        <div class="side-actions">
+          <button class="side-btn" id="actSelectAll">
+            <svg viewBox="0 0 14 14" fill="none"><rect x="2" y="2" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M5 7l1.5 1.5L9 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="lbl">Select all pages</span>
+            <span class="kbd">Ctrl+A</span>
+          </button>
+          <button class="side-btn" id="actInvertSel">
+            <svg viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.4"/><path d="M7 2v10" stroke="currentColor" stroke-width="1.4"/><path d="M7 2a5 5 0 010 10" fill="currentColor" opacity="0.4"/></svg>
+            <span class="lbl">Invert selection</span>
+          </button>
+          <button class="side-btn" id="actDeleteSel">
+            <svg viewBox="0 0 14 14" fill="none"><path d="M3 4h8M5.5 4V3a1 1 0 011-1h1a1 1 0 011 1v1M4.5 4l.5 8a1 1 0 001 1h3a1 1 0 001-1l.5-8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="lbl">Delete selected</span>
+            <span class="kbd">Del</span>
+          </button>
+          <button class="side-btn" id="actRotateLeft">
+            <svg viewBox="0 0 14 14" fill="none"><path d="M3 7a4 4 0 101.5-3.1M3 2v3h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="lbl">Rotate selected ←</span>
+          </button>
+          <button class="side-btn" id="actRotateRight">
+            <svg viewBox="0 0 14 14" fill="none"><path d="M11 7a4 4 0 11-1.5-3.1M11 2v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="lbl">Rotate selected →</span>
+          </button>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- CANVAS / PAGE GRID -->
+    <main class="canvas-area" id="canvasArea">
+
+      <!-- Initial state -->
+      <div class="loading" id="loadingScreen">
+        <div class="loading-ring"></div>
+        <div class="loading-text" id="loadingText">LOADING PDF…</div>
+      </div>
+
+      <!-- Toolbar (hidden until loaded) -->
+      <div class="toolbar" id="gridToolbar" style="display:none">
+        <div class="tb-group">
+          <button class="tb-btn" id="tbSelectAll" title="Select all">
+            <svg viewBox="0 0 14 14" fill="none"><rect x="2" y="2" width="10" height="10" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
+            All
+          </button>
+          <button class="tb-btn" id="tbDeselectAll" title="Deselect all">None</button>
+        </div>
+        <div class="tb-group">
+          <button class="tb-btn" id="tbDelete" title="Delete selected">
+            <svg viewBox="0 0 14 14" fill="none"><path d="M3 4h8M5.5 4V3a1 1 0 011-1h1a1 1 0 011 1v1M4.5 4l.5 8a1 1 0 001 1h3a1 1 0 001-1l.5-8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Delete
+          </button>
+          <button class="tb-btn" id="tbRotL" title="Rotate left">
+            <svg viewBox="0 0 14 14" fill="none"><path d="M3 7a4 4 0 101.5-3.1M3 2v3h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="tb-btn" id="tbRotR" title="Rotate right">
+            <svg viewBox="0 0 14 14" fill="none"><path d="M11 7a4 4 0 11-1.5-3.1M11 2v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="tb-info">
+          <b id="tbCount">— pages</b>  ·  <span id="tbSelected">0 selected</span>
+        </div>
+        <div class="tb-zoom">
+          <button class="tb-zoom-btn" id="tbZoomOut">−</button>
+          <span class="tb-zoom-val" id="tbZoomVal">160px</span>
+          <button class="tb-zoom-btn" id="tbZoomIn">+</button>
+        </div>
+      </div>
+
+      <!-- Page grid -->
+      <div class="page-grid" id="pageGrid" style="--thumb-w:160px"></div>
+
+    </main>
+
+  </div>
+
+  <!-- Export progress modal -->
+  <div class="modal-bg" id="exportModal">
+    <div class="modal" id="exportModalBody">
+      <div class="modal-title" id="exportTitle">
+        <svg viewBox="0 0 14 14" fill="none" style="width:14px;height:14px;color:var(--indigo)"><path d="M2 4h10M2 10h10M5 6.5l2-2 2 2M9 7.5l-2 2-2-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Building your PDF
+      </div>
+      <div class="modal-sub" id="exportSub">Compressing pages and assembling output…</div>
+      <div class="modal-prog-track"><div class="modal-prog-fill" id="exportFill"></div></div>
+      <div class="modal-prog-detail">
+        <span id="exportStep">Preparing…</span>
+        <span id="exportPct">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error toast -->
+  <div class="toast" id="toast"></div>
+
+</body>
+</html>
